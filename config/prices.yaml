@@ -1,0 +1,15 @@
+# USD per million tokens. The cost meter reads prices only from here (never hard-coded).
+# Source: list prices checked 2026-12-16: Sonnet 5.5 and
+# Opus 5.5 cache reads are 0.05 x input. Haiku 5.5 cache read is kept at a conservative 0.1 x input (overestimating
+# is safe for the cap). 5-minute cache writes are assumed at 1.25 x input. The pilot measures real usage.
+# Haiku's prices hold for prompts up to 100K tokens; the client refuses larger prompts (llm.prompt_token_limit).
+source: "DESIGN.md §7.4 (design/model-mix), 2026-12-16"
+batch_discount: 0.5
+per_million_tokens:
+  claude-haiku-5-5:
+    {input: 0.10, output: 0.50, cache_read: 0.01, cache_write_5m: 0.125,
+     # prompts above 100K input tokens (input + cache read + cache write) are billed at this rate for every token;
+     # cache prices scale by the same factor
+     long_context: {threshold_tokens: 100000, input: 0.50, output: 2.50}}
+  claude-sonnet-5-5: {input: 2.00, output: 10.00, cache_read: 0.10, cache_write_5m: 2.50}
+  claude-opus-5-5:   {input: 4.00, output: 20.00, cache_read: 0.20, cache_write_5m: 5.00}

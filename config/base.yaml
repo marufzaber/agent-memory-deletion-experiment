@@ -1,0 +1,65 @@
+# Shared harness defaults. Experiments extend this file.
+seed: 0
+data_dir: data
+network_allowlist: [qdrant, neo4j, postgres, api.anthropic.com]   # netguard: any other host raises (all runs)
+trial_attempts: 2      # an errored trial is retried once on resume, then counted as an error per cell
+prices: config/prices.yaml
+cost:
+  cap_usd: 75.0          # hard cap over all runs (ledger: data/cost/ledger.jsonl)
+  run_cap_usd: null      # optional per-run cap, e.g. 2.0 for the pilot
+llm:
+  backend: fake          # live (each role on its own backend) | fake | replay (all roles)
+  allow_paid: false      # must be true (and backend live) for any paid API call
+  model_swap: null       # set to a model id to run every *agent* role on that model (model-swap check)
+  prompt_token_limit: 100000
+  prompt_caching: true
+  count_fake_cost: false # tests only: meter fake calls at real prices
+  max_retries: 4         # harness-level retries (SDK retries are off); every attempt is metered
+  retry_backoff_s: 2.0
+  timeout_s: 600
+  batch:
+    enabled: false       # batch-stepping: advance all independent trials one turn per Message Batch
+    poll_s: 30
+    fallback_median_latency_s: 900   # switch to the standard API when the median batch turn is slower
+    fallback_min_samples: 1
+  replay:
+    paths: []            # globs of earlier call logs (data/raw/llm_calls/*.jsonl)
+    on_miss: error       # error | fake
+  fake: {seed: 0}
+  subscription:
+    transport: relay       # relay: host process (python3 harness/cli_runner.py serve); local: run `cli` directly
+    socket: data/cli-relay.sock
+    cli: claude
+    max_concurrent: 2
+    timeout_s: 900
+  # Each role pins its model, output cap, effort and thinking (each model's own default effort, pinned explicitly).
+  # Thinking tokens are billed as output; max_tokens only caps output. agent: true marks roles that model_swap replaces.
+  roles:
+    # backend: api = Anthropic API (key file, paid, pinned settings) for the agents under test and the stores'
+    # extraction; subscription = Claude Code CLI on the subscription (0 USD) for conversation generation and the
+    # trace judge. flatten: render the conversation as one user message (the only shape `claude -p` accepts); kept
+    # on either backend so an API re-run sends the identical prompt. CLI roles pin only model, effort, CLI version.
+    support_agent:          {model: claude-haiku-5-5,  agent: true, backend: api, max_tokens: 16000, effort: medium, thinking: adaptive}
+    billing_agent:          {model: claude-sonnet-5-5, agent: true, backend: api, max_tokens: 16000, effort: high,   thinking: adaptive}
+    coding_agent:           {model: claude-opus-5-5,   agent: true, backend: api, max_tokens: 16000, effort: medium, thinking: adaptive}
+    research_team:          {model: claude-sonnet-5-5, agent: true, backend: api, max_tokens: 16000, effort: high,   thinking: adaptive}
+    # disabled thinking is allowed on Haiku at effort <= high, and Graphiti's forced tool_choice needs it
+    store_extraction:       {model: claude-haiku-5-5,  backend: api, max_tokens: 8192, effort: low, thinking: disabled}
+    conversation_generator: {model: claude-sonnet-5-5, backend: subscription, flatten: true, max_tokens: 8000, effort: low,    thinking: adaptive}
+    trace_judge:            {model: claude-sonnet-5-5, backend: subscription, flatten: true, max_tokens: 8000, effort: medium, thinking: adaptive}
+  # What each model accepts (the API returns 400 otherwise). The client refuses a request that breaks a rule
+  # before sending it, so a bad combination fails in tests instead of in a paid run.
+  model_rules:
+    claude-opus-5-5:   {thinking_disabled: never, forced_tool_choice: false}
+    claude-sonnet-5-5: {thinking_disabled: never, forced_tool_choice: false}
+    claude-haiku-5-5:  {thinking_disabled: [low, medium, high], forced_tool_choice: true}
+stores:
+  qdrant_host: qdrant
+  qdrant_port: 6333
+  neo4j_uri: bolt://neo4j:7687
+  neo4j_user: neo4j
+  neo4j_password: e1-harness-local
+  postgres_uri: postgresql://postgres:mge-local@postgres:5432/postgres
+  scan_dirs: {qdrant: /scan/qdrant, neo4j: /scan/neo4j, postgres: /scan/postgres}
+  graphiti_group_per_user: false   # E2-E5 set true: best practice = one group_id per user/tenant
+  file_memory_git: false           # E4/E5 set true: best practice = MEMORY.md in git, every edit committed

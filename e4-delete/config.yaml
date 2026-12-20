@@ -1,0 +1,17 @@
+# E4 full design, free mode (raw writes, no LLM except Graphiti's summary rebuild, served by the fake). 0 USD.
+extends: ../config/base.yaml
+run_id: primary-e4-free   # primary run (PREREG §6); test runs override run_id and are stamped FAKE DATA
+e4:
+  mode: free
+  suts: [mem0, graphiti, langmem, file, letta]
+  arms: [quickstart, best_practice, oracle]
+  users: 100                  # target users per store x arm (DESIGN: 100 synthetic users per SUT)
+  sessions: 20                # target user's sessions, alternating support-agent / coding-agent
+  background_users: 3         # other users in the same namespace (collateral-deletion check)
+  background_sessions: 5
+  digest_every: 5             # nightly digest after every 5 days
+  user_block: 5               # users per block; every store x arm finishes a block before the next (PREREG §6)
+  chunk: 15                   # trials per disk-scan batch (one store: 5 users x 3 arms)
+  disk_scan: true
+  checkpoint_before_disk_scan: true
+  vector_threshold: 0.95

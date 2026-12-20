@@ -1,0 +1,4 @@
+# Mini-run for the Docker test: every store and arm, 1 user, short histories.
+extends: config.yaml
+run_id: e4-mini
+e4: {users: 1, sessions: 10, background_users: 1, background_sessions: 3, chunk: 3}
